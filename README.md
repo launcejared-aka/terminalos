@@ -1,4 +1,4 @@
-# TerminalOS — Bus Terminal Management & Dispatch
+## TerminalOS Bus Terminal Management & Dispatch
 
 
 TerminalOS is a single-workstation browser application for registering bus trips, recording terminal tasks, and demonstrating operating-system process scheduling through a bus dispatch workflow.
