@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TerminalOS | Bus Terminal Operations</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-window">
+  <header class="topbar">
+    <div class="title-brand"><span class="app-mark">T</span><div><b>TerminalOS</b><small>Bus Terminal Management & Dispatch</small></div></div>
+  </header>
+  <section class="app-heading">
+    <div><div class="eyebrow">BUS TERMINAL MANAGEMENT</div><h1>Departure Control Center</h1><p>Manage scheduled trips, terminal tasks, and bus dispatch.</p></div>
+    <div class="heading-actions"><span class="mode-chip" id="modeBadge">USER MODE</span><span class="clock-chip">SIM TIME <b id="timeValue">0</b></span><button class="action-btn" id="viewToggle">Switch to Technical View</button></div>
+  </section>
+  <nav class="main-tabs">
+    <button class="tab active" data-page="dashboard">Overview</button>
+    <button class="tab" data-page="trips">Trips & Buses</button>
+    <button class="tab" data-page="operations">Terminal Operations</button>
+    <button class="tab" data-page="threads">Tasks / Threads</button>
+    <button class="tab" data-page="scheduler">Dispatch Scheduler</button>
+    <button class="tab" data-page="system">System Log</button>
+  </nav>
+
+  <main>
+    <section class="page active" id="dashboard">
+      <div class="metric-grid">
+        <article class="metric"><span>REGISTERED TRIPS</span><b id="metricTotal">0</b><small>Trips in this workstation</small></article>
+        <article class="metric"><span>NEEDS ATTENTION</span><b id="metricWaiting">0</b><small>Trips with pending terminal tasks</small></article>
+        <article class="metric"><span>READY TO DISPATCH</span><b id="metricReady">0</b><small>All checks completed</small></article>
+        <article class="metric"><span>DEPARTED</span><b id="metricDone">0</b><small>Dispatch process completed</small></article>
+      </div>
+      <div id="storyDashboard" class="dashboard-grid">
+        <section class="panel">
+          <div class="panel-title"><div><h2>Terminal Bay Status</h2><p>Live view of buses assigned to each bay.</p></div><span class="tag">STORY VIEW</span></div>
+          <div class="bay-grid" id="bayGrid"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-title"><div><h2>Departure Activity</h2><p>Current trip status and next action.</p></div><button class="text-btn" data-go="trips">Manage trips →</button></div>
+          <div id="activityList" class="activity-list"></div>
+        </section>
+        <section class="panel mapping-panel">
+          <div class="panel-title"><div><h2>How TerminalOS Works</h2><p>Real terminal work connected to operating-system concepts.</p></div></div>
+          <div class="mapping-list">
+            <div><span>Scheduled bus trip</span><b>Process / PCB</b></div>
+            <div><span>Ticket, boarding, baggage, inspection task</span><b>Thread / TCB</b></div>
+            <div><span>External terminal task in progress</span><b>I/O request → WAITING</b></div>
+            <div><span>All required tasks completed</span><b>READY queue</b></div>
+            <div><span>Dispatch controller processes trip</span><b>CPU / RUNNING</b></div>
+            <div><span>Departure confirmed</span><b>TERMINATED</b></div>
+          </div>
+        </section>
+      </div>
+      <div id="osDashboard" class="panel hidden">
+        <div class="panel-title"><div><h2>Operating System Monitor</h2><p>Technical view of the same terminal activity.</p></div><span class="tag blue">OS VIEW</span></div>
+        <div class="os-cards" id="osCards"></div>
+        <h3>Ready Queue</h3><div class="queue" id="dashboardQueue"></div>
+        <h3>Process State Summary</h3><div class="state-summary" id="stateSummary"></div>
+      </div>
+      <div class="footnote">Records are saved in this browser on this device.</div>
+    </section>
+
+    <section class="page" id="trips">
+      <section class="panel">
+        <div class="panel-title"><div><h2>Register a Bus Departure</h2><p>Enter the actual trip details. A process and its task threads are created automatically.</p></div><span class="tag">NEW TRIP</span></div>
+        <form id="tripForm" class="trip-form">
+          <label>Bus number<input id="busNo" required placeholder="e.g. BUS-101"></label>
+          <label>Destination / Route<input id="route" required placeholder="e.g. Manila – PITX"></label>
+          <label>Scheduled departure<input id="departure" type="time" required value="08:30"></label>
+          <label>Assigned bay<select id="bay"><option>Bay 1</option><option>Bay 2</option><option>Bay 3</option><option>Bay 4</option><option>Bay 5</option><option>Unassigned</option></select></label>
+          <label>Driver name<input id="driver" placeholder="Driver on duty"></label>
+          <label>Conductor / staff<input id="conductor" placeholder="Assigned conductor"></label>
+          <label>Passenger count<input id="passengers" type="number" min="0" value="0"></label>
+          <label>Dispatch priority<select id="priority"><option value="1">1 — Urgent</option><option value="2" selected>2 — Normal</option><option value="3">3 — Low</option></select></label>
+          <details class="advanced-fields"><summary>Scheduling settings</summary>
+            <div class="advanced-grid">
+              <label>Release time (simulation units)<input id="arrival" type="number" min="0" value="0"></label>
+              <label>Dispatch workload (CPU units)<input id="cpuBurst" type="number" min="1" value="3"></label>
+              <label>Parent trip (optional)<select id="parent"><option value="ROOT">No parent / Main trip</option></select></label>
+            </div>
+            <p class="hint">Scheduling values are used by the dispatch scheduler. CPU units are not real minutes or travel duration.</p>
+          </details>
+          <div class="form-actions"><button class="action-btn primary" type="submit">＋ Register Trip</button><button class="action-btn" type="reset">Clear Form</button><button class="action-btn" type="button" id="sampleTrips">Load Demo Trips</button></div>
+        </form>
+      </section>
+      <section class="panel">
+        <div class="panel-title"><div><h2>Trip Register</h2><p>Select a trip to inspect, update, or remove it.</p></div><div class="table-tools"><input id="tripSearch" placeholder="Search bus, route, driver..."><button class="action-btn" id="exportCsv">Export CSV</button></div></div>
+        <div class="table-scroll"><table><thead><tr><th>Trip ID / PID</th><th>Bus</th><th>Destination</th><th>Departure</th><th>Bay</th><th>Driver</th><th>Passengers</th><th>Priority</th><th>Release</th><th>CPU Burst</th><th>Remaining</th><th>PC</th><th>AX</th><th>BX</th><th>OS State</th></tr></thead><tbody id="tripRows"></tbody></table></div>
+        <div class="selected-actions"><span id="selectedTripHint">No trip selected.</span><div><button class="action-btn" id="makeChild">Create Child Trip</button><button class="action-btn" id="endTrip">End / Cancel Trip</button><button class="action-btn danger" id="removeTrip">Remove Record</button></div></div>
+        <p class="hint">End / Cancel keeps the trip record for audit. Remove Record permanently deletes it from this browser's active register.</p>
+      </section>
+    </section>
+
+    <section class="page" id="operations">
+      <section class="panel">
+        <div class="panel-title"><div><h2>Terminal Task Board</h2><p>Record the real work that must happen before a bus can be dispatched.</p></div><span class="tag amber">OPERATIONAL CHECKLIST</span></div>
+        <div class="operation-toolbar">
+          <label>Choose trip<select id="operationTrip"></select></label>
+          <div class="selected-trip-summary" id="operationSummary">Select a trip to view its terminal checklist.</div>
+        </div>
+        <div id="operationCards" class="operation-grid"></div>
+        <div class="operation-note"><b>How this affects the OS:</b> Starting an external task makes the process WAITING (blocked for I/O). Completing every required task moves the trip to READY, where the dispatch scheduler can select it.</div>
+      </section>
+      <section class="panel">
+        <h3>Real terminal workflow</h3>
+        <div class="workflow">
+          <div><b>1. Register trip</b><span>Record bus, route, departure, bay, and assigned staff.</span></div>
+          <i>→</i><div><b>2. Complete terminal tasks</b><span>Ticket validation, boarding, baggage, and vehicle inspection.</span></div>
+          <i>→</i><div><b>3. Dispatch queue</b><span>Trip becomes READY when all required tasks are complete.</span></div>
+          <i>→</i><div><b>4. Confirm departure</b><span>Scheduler processes dispatch and marks the trip departed.</span></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="page" id="threads">
+      <section class="panel">
+        <div class="panel-title"><div><h2>Task Threads (TCB)</h2><p>Each terminal task is represented by a thread belonging to its bus trip process.</p></div></div>
+        <div class="inline-tools">
+          <label>Trip<select id="threadTrip"></select></label>
+          <label>New task / thread name<input id="newThreadName" placeholder="e.g. Special assistance check"></label>
+          <button class="action-btn primary" id="addThread">＋ Add Task Thread</button>
+          <label>Join target<select id="joinTarget"></select></label>
+          <button class="action-btn" id="joinThread">Join Thread</button>
+        </div>
+        <div class="table-scroll"><table><thead><tr><th>PID</th><th>Thread ID</th><th>Task / Thread</th><th>State</th><th>Work Units</th><th>Thread PC</th><th>Join Requested</th></tr></thead><tbody id="threadRows"></tbody></table></div>
+      </section>
+      <div class="resource-grid">
+        <section class="panel"><h3>Shared process resources</h3><ul><li>Bus number and route information</li><li>Scheduled departure and assigned bay</li><li>Passenger manifest and trip status</li><li>Assigned driver and conductor details</li></ul></section>
+        <section class="panel"><h3>Private thread resources</h3><ul><li>Individual task status</li><li>Thread ID and program counter</li><li>Task-specific work units</li><li>Join / waiting relationship</li></ul></section>
+      </div>
+    </section>
+
+    <section class="page" id="scheduler">
+      <section class="panel scheduler-bar">
+        <div><h2>Dispatch Scheduler</h2><p>Choose how the dispatch controller handles trips that are cleared and READY.</p></div>
+        <label>Scheduling algorithm<select id="algorithm"><option value="FCFS">FCFS — First Come, First Served</option><option value="SJF">SJF — Shortest Job First</option><option value="PRIORITY">Priority</option><option value="ROUND_ROBIN">Round Robin</option></select></label>
+        <label>RR Quantum<input id="quantum" type="number" min="1" value="2"></label>
+        <div class="scheduler-buttons"><button class="action-btn primary" id="start">▶ Start</button><button class="action-btn" id="pause">Ⅱ Pause</button><button class="action-btn" id="step">Step</button><button class="action-btn" id="yieldCPU">Yield</button><button class="action-btn" id="reset">Reset</button></div>
+      </section>
+      <section class="panel">
+        <div class="panel-title"><div><h2>Live Dispatch Timeline</h2><p>Each block represents one unit of dispatch-controller processing.</p></div><span class="tag blue" id="cpuStatus">CPU available</span></div>
+        <div id="gantt" class="gantt"></div>
+      </section>
+      <div class="scheduler-grid">
+        <section class="panel"><h3>Ready Queue</h3><div class="queue" id="readyQueue"></div><p class="hint" id="switchCount">Context switches: 0</p></section>
+        <section class="panel"><h3>Performance Metrics</h3><div class="metric-mini"><div><span>Average waiting</span><b id="avgWaiting">0.00</b></div><div><span>Average turnaround</span><b id="avgTurnaround">0.00</b></div><div><span>Average response</span><b id="avgResponse">0.00</b></div></div></section>
+      </div>
+      <section class="panel why-panel"><h3>Why did the scheduler choose this trip?</h3><p id="decision">Complete terminal tasks to move a trip into the READY queue.</p><div id="decisionDetails" class="hint"></div></section>
+      <section class="panel">
+        <div class="panel-title"><div><h2>Time Machine</h2><p>Restore an earlier saved simulation state and replay from there.</p></div><b id="historyLabel">Time 0</b></div>
+        <input type="range" id="historySlider" min="0" max="0" value="0" class="history-range">
+        <div class="scheduler-buttons"><button class="action-btn" id="rewind">Rewind to Selected Time</button><button class="action-btn" id="replay">Replay from Here</button></div>
+      </section>
+    </section>
+
+    <section class="page" id="system">
+      <section class="panel">
+        <div class="panel-title"><div><h2>Kernel & System Calls</h2><p>These browser-side functions represent simplified OS services for the assignment.</p></div></div>
+        <div class="syscall-grid">
+          <div><code>create_process()</code><span>Register a new scheduled bus trip.</span></div>
+          <div><code>terminate_process()</code><span>End or cancel a trip while retaining its record.</span></div>
+          <div><code>create_thread()</code><span>Add a terminal task to a trip.</span></div>
+          <div><code>join_thread()</code><span>Make related tasks wait for a selected task to finish.</span></div>
+          <div><code>io_request()</code><span>Block a trip while an external terminal task is being performed.</span></div>
+          <div><code>yield()</code><span>Release the dispatch controller for another ready trip.</span></div>
+        </div>
+        <p class="hint">The USER / KERNEL indicator is illustrative. A web browser cannot enter a real privileged operating-system kernel mode.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-title"><div><h2>Kernel Event Log</h2><button class="action-btn" id="clearLog">Clear display</button></div><span class="tag">SYSTEM EVENTS</span></div>
+        <pre id="kernelLog" class="kernel-log"></pre>
+      </section>
+      <section class="panel">
+        <div class="panel-title"><div><h2>Local data & backup</h2><p>Records are automatically saved in this browser.</p></div></div>
+        <div class="backup-row"><button class="action-btn" id="backupJson">Download Backup (JSON)</button><label class="action-btn file-label">Restore Backup<input type="file" id="restoreJson" accept=".json,application/json" hidden></label><button class="action-btn danger" id="clearAll">Clear All Local Records</button></div>
+        <p class="hint">For a real terminal with multiple users or computers, connect this interface to a secured server and shared database. Browser storage is only local to this device.</p>
+      </section>
+    </section>
+  </main>
+  <footer><span>TerminalOS • Bus Terminal Management & Dispatch</span><span>Local workstation mode</span></footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
