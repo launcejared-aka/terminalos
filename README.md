@@ -1,6 +1,5 @@
 # TerminalOS — Bus Terminal Management & Dispatch
 
-**Browser demo:** https://launcejared-aka.github.io/terminalos/
 
 TerminalOS is a single-workstation browser application for registering bus trips, recording terminal tasks, and demonstrating operating-system process scheduling through a bus dispatch workflow.
 
@@ -42,8 +41,7 @@ This is an educational simulation. The simulated CPU and memory figures are not 
 
 ## Enable GitHub Pages
 
-In this repository, open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, select **main** and **/(root)**, then click **Save**. The public site URL is:
 
 https://launcejared-aka.github.io/terminalos/
 
-Because this repository is public, its source files are publicly visible.
+
