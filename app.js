@@ -72,7 +72,41 @@ class TerminalModel {
   response(p){return p.firstStart<0?0:p.firstStart-p.releaseAt;}
   average(fn){const done=this.processes.filter(p=>p.completion>=0&&!p.cancelled);return done.length?done.reduce((s,p)=>s+fn(p),0)/done.length:0;}
   rewind(index){const s=this.history[index];if(!s)return;this.time=s.time;this.processes=copy(s.processes);this.gantt=copy(s.gantt);this.logs=[...s.logs];this.currentPid=s.currentPid;this.lastPid=s.lastPid;this.contextSwitches=s.contextSwitches;this.cpuBusy=s.cpuBusy;this.readySequence=s.readySequence;this.lastDecision=`Restored simulation to time unit ${this.time}. Replay from this point to continue.`;this.mode="USER MODE";this.history=this.history.slice(0,index+1);this.saveLocal();}
-  loadSamples(){this.processes=[];this.nextPid=1;const samples=[["BUS-101","Manila – PITX","08:00","Bay 1","D. Santos",42,1,0,4],["BUS-202","Tagaytay","08:30","Bay 2","M. Reyes",35,2,0,3],["BUS-303","Batangas","09:00","Bay 3","A. Cruz",48,3,0,5],["BUS-404","Baguio","09:30","Bay 4","J. Garcia",40,2,1,3]];samples.forEach(s=>this.createProcess({bus:s[0],route:s[1],departure:s[2],bay:s[3],driver:s[4],conductor:"Terminal Staff",passengers:s[5],priority:s[6],releaseAt:s[7],cpu:s[8]}));this.resetTimeline("Demo trips loaded. Complete their terminal tasks to make them dispatch-ready.");}
+  loadSamples(){
+    this.processes=[];this.nextPid=1;
+    // Five sample trip slots, each with three possible data variations.
+    // One option is selected randomly from each slot every time Load a Sample is used.
+    const sampleSets=[
+      [
+        ["BUS-101","Manila – PITX","08:00","Bay 1","D. Santos",42,1,0,4],
+        ["BUS-118","Quezon City","08:15","Bay 1","R. Mendoza",38,2,0,3],
+        ["BUS-126","Makati – One Ayala","08:20","Bay 1","L. Flores",45,1,1,5]
+      ],
+      [
+        ["BUS-202","Tagaytay","08:30","Bay 2","M. Reyes",35,2,0,3],
+        ["BUS-214","Nasugbu","08:45","Bay 2","C. Villanueva",31,1,0,4],
+        ["BUS-229","Silang","09:00","Bay 2","P. Ramos",40,3,1,2]
+      ],
+      [
+        ["BUS-303","Batangas","09:00","Bay 3","A. Cruz",48,3,0,5],
+        ["BUS-317","Lipa City","09:15","Bay 3","E. Navarro",44,2,0,4],
+        ["BUS-325","Lucena","09:30","Bay 3","T. Mendoza",52,1,1,3]
+      ],
+      [
+        ["BUS-404","Baguio","09:30","Bay 4","J. Garcia",40,2,1,3],
+        ["BUS-416","Dagupan","09:45","Bay 4","N. Castillo",36,3,0,5],
+        ["BUS-428","La Union","10:00","Bay 4","F. Bautista",46,1,1,4]
+      ],
+      [
+        ["BUS-505","Cavite City","10:00","Bay 5","S. Aquino",33,1,0,2],
+        ["BUS-519","Dasmariñas","10:15","Bay 5","B. Torres",39,2,0,4],
+        ["BUS-527","Trece Martires","10:30","Bay 5","G. Dela Cruz",41,3,1,3]
+      ]
+    ];
+    const samples=sampleSets.map(options=>options[Math.floor(Math.random()*options.length)]);
+    samples.forEach(s=>this.createProcess({bus:s[0],route:s[1],departure:s[2],bay:s[3],driver:s[4],conductor:"Terminal Staff",passengers:s[5],priority:s[6],releaseAt:s[7],cpu:s[8]}));
+    this.resetTimeline("Five randomized demo trips loaded. Each sample slot randomly selected one of three trip variations. Complete their terminal tasks to make them dispatch-ready.");
+  }
 }
 const model=new TerminalModel();
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -175,7 +209,7 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>go(b
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 $("viewToggle").addEventListener("click",()=>{const story=!$("storyDashboard").classList.contains("hidden");$("storyDashboard").classList.toggle("hidden",story);$("osDashboard").classList.toggle("hidden",!story);$("viewToggle").textContent=story?"Switch to Story View":"Switch to OS View";});
 $("tripForm").addEventListener("submit",e=>{e.preventDefault();stop();try{const p=model.createProcess({bus:$("busNo").value.trim(),route:$("route").value.trim(),departure:$("departure").value,bay:$("bay").value,driver:$("driver").value.trim(),conductor:$("conductor").value.trim(),passengers:Number($("passengers").value),priority:Number($("priority").value),releaseAt:Number($("arrival").value),cpu:Number($("cpuBurst").value)},$("parent").value);selectedPid=p.pid;e.target.reset();$("departure").value="08:30";$("passengers").value="0";$("priority").value="2";$("arrival").value="0";$("cpuBurst").value="3";render();notify(`${p.bus} registered as ${p.pid}. Complete the terminal checklist before dispatch.`);}catch(err){notify(err.message);}});
-$("sampleTrips").addEventListener("click",()=>{if(model.processes.length&&!confirm("Load demo trips? This replaces all currently registered trips."))return;stop();model.loadSamples();selectedPid=null;render();notify("Demo trips loaded. Open Terminal Operations to complete their checklists.");});
+$("sampleTrips").addEventListener("click",()=>{if(model.processes.length&&!confirm("Load demo trips? This replaces all currently registered trips."))return;stop();model.loadSamples();selectedPid=null;render();notify("5 randomized demo trips loaded. Each trip was selected from 3 possible variations.");});
 $("tripRows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-pid]");if(!tr)return;selectedPid=tr.dataset.pid;renderTrips();});
 $("tripSearch").addEventListener("input",renderTrips);
 $("removeTrip").addEventListener("click",()=>{const p=selected();if(!p)return notify("Select a trip first.");if(!confirm(`Permanently remove ${p.bus} (${p.pid}) and its task records?`))return;stop();model.remove(p.pid);selectedPid=null;render();notify("Trip record removed.");});
