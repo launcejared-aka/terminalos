@@ -32,6 +32,36 @@
         <article class="metric"><span>READY TO DISPATCH</span><b id="metricReady">0</b><small>All checks completed</small></article>
         <article class="metric"><span>DEPARTED</span><b id="metricDone">0</b><small>Dispatch process completed</small></article>
       </div>
+      <div class="dashboard-grid live-tools-grid">
+        <section class="panel">
+          <div class="panel-title">
+            <div><h2>Live Departure Board</h2><p>Upcoming bus departures and their current terminal status.</p></div>
+            <span class="tag blue" id="boardClock">LOCAL TIME</span>
+          </div>
+          <div class="table-scroll">
+            <table class="departure-table">
+              <thead><tr><th>Departure</th><th>Bus / Destination</th><th>Bay</th><th>Terminal status</th><th>Schedule</th></tr></thead>
+              <tbody id="departureBoard"><tr><td colspan="5" class="empty-cell">No departures registered.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="hint">Schedule status uses this device's local clock. A passed schedule time is a reminder to confirm the actual departure, not proof that a bus is delayed.</p>
+        </section>
+        <section class="panel">
+          <div class="panel-title">
+            <div><h2>CPU & Memory Monitor</h2><p>Resource usage calculated from the operating-system simulation.</p></div>
+            <span class="tag blue">SIMULATED RESOURCES</span>
+          </div>
+          <div class="resource-monitor">
+            <div class="resource-heading"><span>CPU utilization</span><b id="cpuPercent">0%</b></div>
+            <div class="resource-track"><div id="cpuBar" class="resource-fill cpu-fill" style="width:0%"></div></div>
+            <div class="resource-sub"><span id="cpuState">CPU idle</span><span id="cpuTicks">0 / 0 busy units</span></div>
+            <div class="resource-heading memory-heading"><span>Estimated memory allocation</span><b id="memoryValue">0 / 256 MB</b></div>
+            <div class="resource-track"><div id="memoryBar" class="resource-fill memory-fill" style="width:0%"></div></div>
+            <div class="resource-sub"><span id="memoryParts">0 processes · 0 threads</span><span>256 MB simulated capacity</span></div>
+          </div>
+          <p class="hint">These are educational estimates, not readings from your computer's actual CPU or RAM. CPU utilization is based on simulated busy units divided by elapsed simulation units.</p>
+        </section>
+      </div>
       <div id="storyDashboard" class="dashboard-grid">
         <section class="panel">
           <div class="panel-title"><div><h2>Terminal Bay Status</h2><p>Live view of buses assigned to each bay.</p></div><span class="tag">STORY VIEW</span></div>
@@ -134,20 +164,56 @@
 
     <section class="page" id="scheduler">
       <section class="panel scheduler-bar">
-        <div><h2>Dispatch Scheduler</h2><p>Choose how the dispatch controller handles trips that are cleared and READY.</p></div>
-        <label>Scheduling algorithm<select id="algorithm"><option value="FCFS">FCFS — First Come, First Served</option><option value="SJF">SJF — Shortest Job First</option><option value="PRIORITY">Priority</option><option value="ROUND_ROBIN">Round Robin</option></select></label>
-        <label>RR Quantum<input id="quantum" type="number" min="1" value="2"></label>
-        <div class="scheduler-buttons"><button class="action-btn primary" id="start">▶ Start</button><button class="action-btn" id="pause">Ⅱ Pause</button><button class="action-btn" id="step">Step</button><button class="action-btn" id="yieldCPU">Yield</button><button class="action-btn" id="reset">Reset</button></div>
+        <div><h2>Dispatch Scheduler</h2><p>Choose how the dispatch controller selects trips that are cleared and READY.</p></div>
+        <label class="has-help" data-help="The scheduling algorithm decides which READY trip gets the CPU next. Different algorithms use different selection rules.">Scheduling algorithm<select id="algorithm"><option value="FCFS">FCFS — First Come, First Served</option><option value="SJF">SJF — Shortest Job First</option><option value="PRIORITY">Priority</option><option value="ROUND_ROBIN">Round Robin</option></select></label>
+        <label class="has-help" data-help="Time Quantum is the maximum number of CPU units a trip may use in one Round Robin turn before it returns to the READY queue.">RR Quantum<input id="quantum" type="number" min="1" value="2"></label>
+        <div class="scheduler-buttons">
+          <button class="action-btn primary has-help" id="start" data-help="Start runs the scheduler repeatedly. It selects READY trips using the chosen algorithm.">▶ Start</button>
+          <button class="action-btn has-help" id="pause" data-help="Pause stops automatic scheduling without deleting progress.">Ⅱ Pause</button>
+          <button class="action-btn has-help" id="step" data-help="Step advances the simulation by exactly one CPU time unit, so you can inspect each scheduling decision.">Step</button>
+          <button class="action-btn has-help" id="yieldCPU" data-help="Yield makes the currently running process give up the CPU and return to the READY queue, allowing another process to run.">Yield</button>
+          <button class="action-btn has-help" id="reset" data-help="Reset clears the scheduling timeline and counters while keeping registered trips and completed terminal checks.">Reset</button>
+        </div>
       </section>
       <section class="panel">
-        <div class="panel-title"><div><h2>Live Dispatch Timeline</h2><p>Each block represents one unit of dispatch-controller processing.</p></div><span class="tag blue" id="cpuStatus">CPU available</span></div>
+        <div class="panel-title"><div><h2 class="has-help" tabindex="0" data-help="The Gantt chart shows which process used the CPU during each simulation time unit. Select any block to read why it ran.">Live Dispatch Timeline ⓘ</h2><p>Hover over a block for a quick reason, or click it to inspect the scheduling decision.</p></div><span class="tag blue" id="cpuStatus">CPU available</span></div>
         <div id="gantt" class="gantt"></div>
       </section>
       <div class="scheduler-grid">
-        <section class="panel"><h3>Ready Queue</h3><div class="queue" id="readyQueue"></div><p class="hint" id="switchCount">Context switches: 0</p></section>
-        <section class="panel"><h3>Performance Metrics</h3><div class="metric-mini"><div><span>Average waiting</span><b id="avgWaiting">0.00</b></div><div><span>Average turnaround</span><b id="avgTurnaround">0.00</b></div><div><span>Average response</span><b id="avgResponse">0.00</b></div></div></section>
+        <section class="panel">
+          <h3 class="has-help" tabindex="0" data-help="The READY queue contains processes that have arrived and completed their required I/O tasks. They are eligible to compete for CPU time.">Ready Queue ⓘ</h3>
+          <div class="queue" id="readyQueue"></div>
+          <p class="hint has-help" id="switchCount" tabindex="0" data-help="A context switch happens when the CPU stops running one process and starts or resumes another.">Context switches: 0 ⓘ</p>
+        </section>
+        <section class="panel">
+          <h3>Performance Metrics</h3>
+          <div class="metric-mini">
+            <div class="has-help" tabindex="0" data-help="Waiting time is how long a process spends in the READY queue waiting for CPU service."><span>Average waiting ⓘ</span><b id="avgWaiting">0.00</b></div>
+            <div class="has-help" tabindex="0" data-help="Turnaround time is the total time from a process's arrival/release until it finishes."><span>Average turnaround ⓘ</span><b id="avgTurnaround">0.00</b></div>
+            <div class="has-help" tabindex="0" data-help="Response time is the time from arrival/release until the process first gets the CPU."><span>Average response ⓘ</span><b id="avgResponse">0.00</b></div>
+          </div>
+        </section>
       </div>
-      <section class="panel why-panel"><h3>Why did the scheduler choose this trip?</h3><p id="decision">Complete terminal tasks to move a trip into the READY queue.</p><div id="decisionDetails" class="hint"></div></section>
+      <section class="panel why-panel">
+        <div class="panel-title"><div><h3>Why? Scheduling Decision Explainer</h3><p>Hover over a scheduling term for its purpose. Click any timeline block to see why that process was selected.</p></div><span class="tag blue">CPU SCHEDULING</span></div>
+        <p id="decision">Complete terminal tasks and wait for the trip's release time. Once it is READY, the selected algorithm can choose it for the CPU.</p>
+        <div id="decisionDetails" class="hint">This area explains the selection rule and the READY processes considered.</div>
+      </section>
+      <details class="panel cpu-guide">
+        <summary>CPU scheduling guide — what each part is for</summary>
+        <div class="cpu-guide-grid">
+          <div><b>Process</b><span>A bus trip being handled by the dispatch controller. The scheduler allocates CPU time to each process.</span></div>
+          <div><b>Arrival / Release Time</b><span>The simulation time when a process becomes eligible to enter READY, provided its terminal tasks are complete.</span></div>
+          <div><b>Burst Time</b><span>The amount of simulated CPU work the process needs before its dispatch processing is finished.</span></div>
+          <div><b>READY Queue</b><span>Holds processes that can run but are waiting for their turn to use the CPU.</span></div>
+          <div><b>FCFS</b><span>Runs the process that entered the READY queue first. It is simple and follows queue order.</span></div>
+          <div><b>SJF</b><span>Chooses the process with the smallest remaining CPU burst. It can reduce average waiting time for short jobs.</span></div>
+          <div><b>Priority</b><span>Chooses the highest-priority process. In this project, priority 1 is more urgent than priority 2 or 3.</span></div>
+          <div><b>Round Robin</b><span>Gives each READY process a limited turn called a time quantum, then rotates to the next process.</span></div>
+          <div><b>Context Switch</b><span>Counts when the CPU changes from one process to another. Switching has overhead in real systems.</span></div>
+          <div><b>Gantt Chart</b><span>Shows the order and time units in which processes used the CPU. Click a block to inspect its reason.</span></div>
+        </div>
+      </details>
       <section class="panel">
         <div class="panel-title"><div><h2>Time Machine</h2><p>Restore an earlier saved simulation state and replay from there.</p></div><b id="historyLabel">Time 0</b></div>
         <input type="range" id="historySlider" min="0" max="0" value="0" class="history-range">

@@ -52,19 +52,19 @@ class TerminalModel {
   refreshReadiness(p){if(p.state==="TERMINATED")return;if(p.releaseAt>this.time){p.state="NEW";return;}if(p.tasks.every(t=>t.status==="COMPLETED")){p.state="READY";p.readyOrder=this.readySequence++;this.log(`${p.pid} has cleared all terminal checks and entered READY.`);}else{p.state="WAITING";}}
   yield(){this.call("yield()",()=>{const p=this.currentPid?this.find(this.currentPid):null;if(p&&p.state==="RUNNING"){p.state="READY";p.readyOrder=this.readySequence++;p.quantumRemaining=0;this.log(`${p.pid} yielded the dispatch controller and returned to READY.`);this.currentPid=null;}else this.log("yield(): no trip was currently using the dispatch controller.");});}
   ready(){const list=this.processes.filter(p=>p.state==="READY");list.sort((a,b)=>this.algorithm==="SJF"?a.remaining-b.remaining||a.readyOrder-b.readyOrder:this.algorithm==="PRIORITY"?a.priority-b.priority||a.readyOrder-b.readyOrder:a.readyOrder-b.readyOrder);return list;}
-  choose(){const p=this.ready()[0];if(!p)return null;const ready=this.ready();let reason="";if(this.algorithm==="FCFS")reason="FCFS chose the trip that entered the dispatch-ready queue first.";else if(this.algorithm==="SJF")reason="SJF chose the trip with the smallest remaining dispatch workload.";else if(this.algorithm==="PRIORITY")reason="Priority chose the trip with the highest priority (the lowest priority number).";else reason="Round Robin chose the first trip in the ready queue and gives it the configured time quantum.";this.lastDecision=`${p.bus} (${p.pid}) selected. ${reason}`;this.lastDecisionDetail=`Ready trips considered: ${ready.map(x=>`${x.pid} (${x.bus})`).join(", ")}. Selected priority: ${p.priority}; remaining dispatch units: ${p.remaining}.`;return p;}
+  choose(){const p=this.ready()[0];if(!p)return null;const ready=this.ready();let reason="";if(this.algorithm==="FCFS")reason="FCFS chose the trip that entered the dispatch-ready queue first.";else if(this.algorithm==="SJF")reason="SJF chose the trip with the smallest remaining dispatch workload.";else if(this.algorithm==="PRIORITY")reason="Priority chose the trip with the highest priority (the lowest priority number).";else reason="Round Robin chose the first trip in the ready queue and gives it the configured time quantum.";this.lastDecision=`${p.bus} (${p.pid}) selected. ${reason}`;this.lastDecisionDetail=`Algorithm: ${this.algorithm}. READY processes considered: ${ready.map(x=>`${x.pid} (${x.bus}) — ${x.remaining} CPU units remaining, priority ${x.priority}`).join("; ")}. ${p.bus} was selected because it best matched the ${this.algorithm} selection rule.`;return p;}
   step(){
     if(!this.processes.length||this.done())return false;
     this.processes.forEach(p=>{if(p.state==="NEW"&&p.releaseAt<=this.time)this.refreshReadiness(p);if(p.state==="WAITING")p.blockedUnits++;});
     let running=this.currentPid?this.find(this.currentPid):null;if(!running||running.state!=="RUNNING"){this.currentPid=null;running=this.choose();}
-    if(!running){this.gantt.push({start:this.time,end:this.time+1,pid:"IDLE",bus:"No cleared trip",reason:"No trip is READY. Complete its terminal checklist or wait for its release time."});this.log("Dispatch controller idle: no trip has cleared all required terminal operations.");this.time++;this.saveSnapshot();return !this.done();}
+    if(!running){this.gantt.push({start:this.time,end:this.time+1,pid:"IDLE",bus:"No cleared trip",reason:"No trip is READY. Complete its terminal checklist or wait for its release time.",decisionDetail:"The CPU has no eligible process to run. A process must reach its release time and finish all required terminal/I/O tasks before it can enter the READY queue."});this.log("Dispatch controller idle: no trip has cleared all required terminal operations.");this.time++;this.saveSnapshot();return !this.done();}
     if(running.pid!==this.lastPid){if(this.lastPid){this.contextSwitches++;this.log(`Context switch: ${this.lastPid} -> ${running.pid}.`);}else this.log(`Dispatch controller assigned to ${running.pid}.`);this.lastPid=running.pid;}
     running.state="RUNNING";if(running.firstStart<0)running.firstStart=this.time;if(this.algorithm==="ROUND_ROBIN"&&running.quantumRemaining<=0)running.quantumRemaining=this.quantum;
     const reason=this.lastDecision;running.remaining--;running.regs.pc++;running.regs.ax=running.remaining;running.regs.bx=running.priority;this.cpuBusy++;if(this.algorithm==="ROUND_ROBIN")running.quantumRemaining--;
     if(running.remaining<=0){running.remaining=0;running.state="TERMINATED";running.completion=this.time+1;running.threads.forEach(t=>{if(t.state!=="TERMINATED")t.state="TERMINATED";});this.log(`${running.bus} departure dispatch completed. Process ${running.pid} TERMINATED.`);this.currentPid=null;}
     else if(this.algorithm==="ROUND_ROBIN"&&running.quantumRemaining<=0){running.state="READY";running.readyOrder=this.readySequence++;this.log(`${running.pid} used its time quantum and returned to READY.`);this.currentPid=null;}
     else{running.state="RUNNING";this.currentPid=running.pid;}
-    this.gantt.push({start:this.time,end:this.time+1,pid:running.pid,bus:running.bus,reason});this.time++;this.saveSnapshot();return !this.done();
+    this.gantt.push({start:this.time,end:this.time+1,pid:running.pid,bus:running.bus,reason,decisionDetail:this.lastDecisionDetail||reason,algorithm:this.algorithm});this.time++;this.saveSnapshot();return !this.done();
   }
   done(){return this.processes.length>0&&this.processes.every(p=>p.state==="TERMINATED"||p.cancelled);}
   waitingTime(p){return p.completion<0?0:Math.max(0,p.completion-p.releaseAt-p.cpu-p.blockedUnits);}
@@ -85,8 +85,55 @@ function stateText(s){return ({NEW:"Registered",READY:"Ready to dispatch",RUNNIN
 function render(){
   $("modeBadge").textContent=model.mode;$("modeBadge").classList.toggle("kernel",model.mode==="KERNEL MODE");$("timeValue").textContent=model.time;
   $("metricTotal").textContent=model.processes.length;$("metricWaiting").textContent=model.processes.filter(p=>p.state==="WAITING"||p.state==="NEW").length;$("metricReady").textContent=model.processes.filter(p=>p.state==="READY"||p.state==="RUNNING").length;$("metricDone").textContent=model.processes.filter(p=>p.state==="TERMINATED").length;
-  renderDashboard();renderTrips();renderOperations();renderThreads();renderScheduler();
+  renderDashboard();renderLiveWidgets();renderTrips();renderOperations();renderThreads();renderScheduler();
   $("kernelLog").textContent=model.logs.join("\n");$("kernelLog").scrollTop=$("kernelLog").scrollHeight;
+}
+function formatDeparture(departure){
+  if(!/^\\d{2}:\\d{2}$/.test(departure||""))return "—";
+  const [h,m]=departure.split(":").map(Number);
+  const now=new Date();
+  const target=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0,0);
+  let diff=Math.round((target-now)/60000);
+  if(diff < -720) diff += 1440;
+  if(diff > 720) diff -= 1440;
+  if(diff>1)return `In ${diff} min`;
+  if(diff===1)return "In 1 min";
+  if(diff===0)return "Due now";
+  return `${Math.abs(diff)} min past`;
+}
+function departureStatus(p){
+  if(p.cancelled)return ["Cancelled / ended","status-WAITING"];
+  if(p.state==="TERMINATED")return ["Departed","status-TERMINATED"];
+  if(p.state==="RUNNING")return ["Dispatching","status-RUNNING"];
+  if(p.state==="READY")return ["Ready to depart","status-READY"];
+  if(p.state==="WAITING")return ["Preparing","status-WAITING"];
+  return ["Scheduled","status-NEW"];
+}
+function renderLiveWidgets(){
+  const now=new Date();
+  $("boardClock").textContent=`LOCAL ${now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
+  const departures=[...model.processes].sort((a,b)=>(a.departure||"").localeCompare(b.departure||""));
+  $("departureBoard").innerHTML=departures.length?departures.map(p=>{
+    const [label,cls]=departureStatus(p);
+    const schedule=p.state==="TERMINATED"||p.cancelled?label:formatDeparture(p.departure);
+    return `<tr><td><b>${esc(p.departure||"—")}</b></td><td><b>${esc(p.bus)}</b><br><small>${esc(p.route)}</small></td><td>${esc(p.bay||"Unassigned")}</td><td><span class="status-label ${cls}">${label}</span></td><td>${esc(schedule)}</td></tr>`;
+  }).join(""):'<tr><td colspan="5" class="empty-cell">No departures registered. Add a bus trip to populate this board.</td></tr>';
+  const elapsed=Math.max(0,model.time);
+  const cpuPct=elapsed?Math.min(100,Math.round((model.cpuBusy/elapsed)*100)):0;
+  const processes=model.processes.length;
+  const threads=model.processes.reduce((n,p)=>n+(p.threads?.length||0),0);
+  const tasks=model.processes.reduce((n,p)=>n+(p.tasks?.length||0),0);
+  // Educational allocation model: fixed process overhead plus small per-thread and per-task allocations.
+  const memoryMb=processes*4+threads*0.5+tasks*0.25;
+  const memoryPct=Math.min(100,(memoryMb/256)*100);
+  const active=model.currentPid?model.find(model.currentPid):null;
+  $("cpuPercent").textContent=`${cpuPct}%`;
+  $("cpuBar").style.width=`${cpuPct}%`;
+  $("cpuState").textContent=active?`Running ${active.bus} (${active.pid})`:"CPU idle / no active process";
+  $("cpuTicks").textContent=`${model.cpuBusy} / ${elapsed} busy units`;
+  $("memoryValue").textContent=`${memoryMb.toFixed(1)} / 256 MB`;
+  $("memoryBar").style.width=`${memoryPct}%`;
+  $("memoryParts").textContent=`${processes} processes · ${threads} threads · ${tasks} tasks`;
 }
 function renderDashboard(){
   const bays=["Bay 1","Bay 2","Bay 3","Bay 4","Bay 5"];
@@ -117,7 +164,7 @@ function renderThreads(){
   $("joinTarget").innerHTML=p?p.threads.map(t=>`<option value="${t.id}">${t.id} — ${esc(t.name)}</option>`).join(""):"";
 }
 function renderScheduler(){
-  $("gantt").innerHTML=model.gantt.map((g,i)=>`<button class="gantt-block ${g.pid==="IDLE"?"idle":""}" data-gantt="${i}" title="${esc(g.reason)}"><b>${esc(g.bus||g.pid)}</b><span>${g.start}–${g.end}</span></button>`).join("")||'<span class="hint">No dispatch activity yet. Complete terminal tasks, then press Start or Step.</span>';
+  $("gantt").innerHTML=model.gantt.map((g,i)=>`<button class="gantt-block ${g.pid==="IDLE"?"idle":""}" data-gantt="${i}" title="${esc(g.reason)}" aria-label="Time ${g.start}: ${esc(g.bus||g.pid)}. ${esc(g.reason)}"><b>${esc(g.bus||g.pid)}</b><span>${g.start}–${g.end}</span></button>`).join("")||'<span class="hint">No dispatch activity yet. Complete terminal tasks, then press Start or Step.</span>';
   $("readyQueue").innerHTML=model.ready().map(p=>`<span class="queue-chip">${p.pid} · ${esc(p.bus)}</span>`).join("")||'<span class="hint">Queue empty — only trips with all required checks complete can enter READY.</span>';
   $("switchCount").textContent=`Context switches: ${model.contextSwitches}`;$("decision").textContent=model.lastDecision;$("decisionDetails").textContent=model.lastDecisionDetail||"A trip enters the ready queue only after its terminal checklist is complete.";
   $("avgWaiting").textContent=model.average(p=>model.waitingTime(p)).toFixed(2);$("avgTurnaround").textContent=model.average(p=>model.turnaround(p)).toFixed(2);$("avgResponse").textContent=model.average(p=>model.response(p)).toFixed(2);
@@ -149,7 +196,7 @@ $("reset").addEventListener("click",()=>{stop();model.resetTimeline();render();}
 $("historySlider").addEventListener("input",()=>{const s=model.history[+$("historySlider").value];if(s)$("historyLabel").textContent=`Selected time ${s.time} — press Rewind to restore`;});
 $("rewind").addEventListener("click",()=>{stop();model.rewind(+$("historySlider").value);render();});
 $("replay").addEventListener("click",()=>$("start").click());
-$("gantt").addEventListener("click",e=>{const btn=e.target.closest("[data-gantt]");if(!btn)return;const g=model.gantt[+btn.dataset.gantt];$("decision").textContent=`At simulation time ${g.start}: ${g.bus||g.pid}.`; $("decisionDetails").textContent=g.reason;});
+$("gantt").addEventListener("click",e=>{const btn=e.target.closest("[data-gantt]");if(!btn)return;const g=model.gantt[+btn.dataset.gantt];$("decision").textContent=g.pid==="IDLE"?`At time ${g.start}, the CPU was idle.`:`At time ${g.start}, ${g.bus||g.pid} used the CPU.`; $("decisionDetails").textContent=`${g.reason} ${g.decisionDetail||""}`;});
 $("clearLog").addEventListener("click",()=>{if(!confirm("Clear the visible system log?"))return;model.logs=[];model.log("Log display cleared by operator.");model.saveSnapshot();render();});
 $("exportCsv").addEventListener("click",()=>{const cols=["PID","Bus","Destination","Departure","Bay","Driver","Conductor","Passengers","Priority","State","Parent"];const rows=model.processes.map(p=>[p.pid,p.bus,p.route,p.departure,p.bay,p.driver,p.conductor,p.passengers,p.priority,p.state,p.parent]);const csv=[cols,...rows].map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");download("terminalos-trips.csv",csv,"text/csv");});
 $("backupJson").addEventListener("click",()=>download("terminalos-backup.json",JSON.stringify(model.exportData(),null,2),"application/json"));
@@ -157,3 +204,4 @@ $("restoreJson").addEventListener("change",async e=>{const file=e.target.files[0
 $("clearAll").addEventListener("click",()=>{if(!confirm("Permanently clear all trips, logs, and saved simulation history from this browser?"))return;stop();localStorage.removeItem(STORAGE_KEY);model.processes=[];model.gantt=[];model.logs=[];model.history=[];model.nextPid=1;model.time=0;model.readySequence=0;model.contextSwitches=0;model.cpuBusy=0;model.currentPid=null;model.lastPid=null;model.log("TerminalOS workstation cleared and reinitialized.");model.saveSnapshot();selectedPid=null;render();notify("Local workstation records cleared.");});
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
 render();
+setInterval(renderLiveWidgets,30000);
