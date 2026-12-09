@@ -39,7 +39,7 @@ The complete browser application is packaged in `index.html` as a standalone pag
 
 This is an educational simulation. The simulated CPU and memory figures are not readings from the computer's real hardware. Scheduling units are not actual minutes or travel durations. Trip records are stored in the current browser profile on the current device using localStorage; they are not shared between users or computers. It is not a production terminal-management system.
 
-## Enable GitHub Pages
+## LIVE LINK
 
 
 https://launcejared-aka.github.io/terminalos/
