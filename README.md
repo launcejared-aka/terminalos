@@ -1,79 +1,49 @@
-# TerminalOS — Bus Terminal Management & Dispatch (Operations Edition)
+# TerminalOS — Bus Terminal Management & Dispatch
 
-## What this application does
-TerminalOS is a single-workstation browser application for managing bus trip registrations, terminal task checklists, and dispatch scheduling. It keeps the operating-system concepts visible for the academic project while presenting terminal language to everyday operators.
+**Browser demo:** https://launcejared-aka.github.io/terminalos/
 
-## Run
-1. Extract `TerminalOS_Operations.zip`.
-2. Open the folder.
-3. Double-click `index.html` in Chrome, Edge, Firefox, or Safari.
-4. No installation, database, Node.js, framework, or external library is required.
+TerminalOS is a single-workstation browser application for registering bus trips, recording terminal tasks, and demonstrating operating-system process scheduling through a bus dispatch workflow.
 
-Optional local web server:
-```bash
-python -m http.server 8000
-```
-Then visit `http://localhost:8000`.
+## Open the application
 
-## Files
-- `index.html` — pages, trip form, task board, tables, controls
-- `style.css` — Responsive application styling
-- `app.js` — process model, terminal operations, threads, scheduler, system calls, Time Machine, local persistence
-- `README.md` — setup and operational guide
+Open `index.html` in a modern browser, or visit the live demo link above after GitHub Pages has been enabled for this repository.
 
-## Real-life workflow
-1. Register a bus trip with bus number, destination, departure time, bay, driver, conductor, passenger count, and priority.
-2. Open Terminal Operations and start/complete each task:
-   - Ticket validation
-   - Passenger boarding
-   - Baggage handling
-   - Vehicle safety inspection
-3. A trip is READY only after all required terminal tasks are completed and its simulation release time is reached.
-4. Choose FCFS, SJF, Priority, or Round Robin.
-5. Use Start, Pause, Step, Reset, Gantt chart, metrics, and Time Machine to demonstrate dispatch scheduling.
-6. The trip process reaches TERMINATED when its dispatch workload is complete.
+The complete browser application is packaged in `index.html` as a standalone page. It does not need Node.js, a framework, a database, or external libraries.
 
-## Real-life / OS mapping
-- One scheduled departure = Process / PCB
-- Trip ID = PID
-- Ticket validation, boarding, baggage, inspection = Threads / TCBs
-- Starting an external terminal task = `io_request()` and WAITING
-- Completing all required tasks = READY
-- Dispatch controller processing = CPU / RUNNING
-- Switching the controller to another ready trip = Context switch
-- Temporarily releasing the controller = `yield()`
-- Departure dispatch completed = TERMINATED
-- Bus, route, departure, bay, passenger and staff data = shared process resources
-- Individual task status, thread ID, program counter and join relation = private thread resources
+## Main features
 
-## Scheduling details
-- FCFS: first trip to enter READY is selected first.
-- SJF: READY trip with the shortest remaining dispatch workload is selected.
-- Priority: lower priority number means higher priority.
-- Round Robin: READY trips share the dispatch controller using the configured quantum.
-- The Gantt chart displays one block per simulated CPU unit.
-- CPU units and release times are educational simulation values, not actual minutes or real departure durations.
-- Average waiting time is computed as turnaround minus dispatch CPU units minus time spent blocked in WAITING; turnaround is completion minus release; response is first dispatch start minus release.
+- Register bus trips with bus number, route, scheduled departure, bay, driver, conductor, passengers, and priority.
+- Remove trip records and add replacement trips.
+- Track ticket validation, passenger boarding, baggage handling, and vehicle safety inspection.
+- Demonstrate process states, PCB information, threads/TCBs, system calls, user/kernel mode indicator, and kernel event log.
+- Compare FCFS, SJF, Priority, and Round Robin scheduling.
+- Inspect the ready queue, Gantt chart, waiting/turnaround/response metrics, and scheduling decision explanations.
+- Rewind and replay simulation history.
+- Use the Live Departure Board and simulated CPU/memory monitor.
+- Export trip records as CSV and back up/restore local data as JSON.
 
-## Extra features added
-- Search/filter trips.
-- Export trip register as CSV.
-- Download and restore a JSON backup.
-- Automatic local browser saving using localStorage.
-- Bay occupancy overview.
-- Trip checklist with start, complete, and reopen actions.
-- Cancel/end trip while retaining its record; separately remove a record.
-- Delay/attention view through pending operational checklists.
+## OS concepts shown
 
-## Important deployment limitation
-This version is a functional local browser application. Records are stored only in the current browser profile on the current device. It does not include user accounts, shared multi-terminal access, server-side database, role permissions, or live integration with ticketing, payment, GPS, or vehicle systems. Do not use it as the sole record system for a real public terminal. A production deployment needs a secured backend, database, authentication, backups, and operational validation.
+| Terminal operation | OS concept |
+|---|---|
+| Scheduled bus trip | Process / PCB |
+| Trip ID | PID |
+| Terminal task | Thread / TCB |
+| Starting an external task | I/O request / WAITING |
+| Completing required tasks | READY |
+| Dispatch processing | CPU / RUNNING |
+| Changing active trip | Context switch |
+| Releasing the dispatch controller | yield() |
+| Dispatch process completed | TERMINATED |
 
-## Browser storage
-Data is saved under the localStorage key `terminalos.operations.v2`. Use System Log → Download Backup (JSON) to keep a backup before clearing browser data.
+## Important limitations
 
+This is an educational simulation. The simulated CPU and memory figures are not readings from the computer's real hardware. Scheduling units are not actual minutes or travel durations. Trip records are stored in the current browser profile on the current device using localStorage; they are not shared between users or computers. It is not a production terminal-management system.
 
-## Live Departure Board
-The Overview page includes a departure board showing registered buses, destination, departure time, assigned bay, process/terminal status, and a schedule countdown based on the device's local clock. A passed scheduled time is shown as a reminder to confirm the actual departure; it is not automatically treated as a delay.
+## Enable GitHub Pages
 
-## CPU & Memory Monitor
-The monitor displays simulated CPU utilization based on busy scheduler units divided by elapsed simulation units. Memory is an educational estimate using a simple per-process, per-thread, and per-task allocation model against a 256 MB simulated capacity. These values are not readings of the computer's actual CPU or RAM.
+In this repository, open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, select **main** and **/(root)**, then click **Save**. The public site URL is:
+
+https://launcejared-aka.github.io/terminalos/
+
+Because this repository is public, its source files are publicly visible.
