@@ -1,4 +1,4 @@
-# TerminalOS — Bus Terminal Management & Dispatch (Operations Edition)
+## TerminalOS Bus Terminal Management & Dispatch
 
 ## What this application does
 TerminalOS is a single-workstation browser application for managing bus trip registrations, terminal task checklists, and dispatch scheduling. It keeps the operating-system concepts visible for the academic project while presenting terminal language to everyday operators.
@@ -68,8 +68,7 @@ Then visit `http://localhost:8000`.
 ## Important deployment limitation
 This version is a functional local browser application. Records are stored only in the current browser profile on the current device. It does not include user accounts, shared multi-terminal access, server-side database, role permissions, or live integration with ticketing, payment, GPS, or vehicle systems. Do not use it as the sole record system for a real public terminal. A production deployment needs a secured backend, database, authentication, backups, and operational validation.
 
-## Browser storage
-Data is saved under the localStorage key `terminalos.operations.v2`. Use System Log → Download Backup (JSON) to keep a backup before clearing browser data.
+
 
 
 ## Live Departure Board
