@@ -153,7 +153,9 @@
           <button class="action-btn primary" id="addThread">＋ Add Task Thread</button>
           <label>Join target<select id="joinTarget"></select></label>
           <button class="action-btn" id="joinThread">Join Thread</button>
+          <button class="action-btn primary" id="completeAllThreads">✓ Mark All Threads Complete</button>
         </div>
+        <p class="hint"><b>What this does:</b> Marks every unfinished task for the selected trip as completed, ends its corresponding simulated thread, and checks whether the process can enter the READY queue. Use this as a bulk shortcut for the terminal checklist; it does not perform the real-world checks.</p>
         <div class="table-scroll"><table><thead><tr><th>PID</th><th>Thread ID</th><th>Task / Thread</th><th>State</th><th>Work Units</th><th>Thread PC</th><th>Join Requested</th></tr></thead><tbody id="threadRows"></tbody></table></div>
       </section>
       <div class="resource-grid">
