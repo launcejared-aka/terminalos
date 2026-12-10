@@ -200,7 +200,21 @@ function renderThreads(){
 }
 function renderScheduler(){
   $("gantt").innerHTML=model.gantt.map((g,i)=>`<button class="gantt-block ${g.pid==="IDLE"?"idle":""}" data-gantt="${i}" title="${esc(g.reason)}" aria-label="Time ${g.start}: ${esc(g.bus||g.pid)}. ${esc(g.reason)}"><b>${esc(g.bus||g.pid)}</b><span>${g.start}–${g.end}</span></button>`).join("")||'<span class="hint">No dispatch activity yet. Complete terminal tasks, then press Start or Step.</span>';
-  $("readyQueue").innerHTML=model.ready().map(p=>`<span class="queue-chip">${p.pid} · ${esc(p.bus)}</span>`).join("")||'<span class="hint">Queue empty — only trips with all required checks complete can enter READY.</span>';
+  const ready=model.ready();
+  const waiting=model.processes.filter(p=>p.state==="WAITING"||p.state==="NEW").sort((a,b)=>(a.state==="WAITING"?0:1)-(b.state==="WAITING"?0:1)||a.releaseAt-b.releaseAt);
+  $("readyCount").textContent=`${ready.length} READY`;
+  $("readyQueue").innerHTML=ready.map(p=>{
+    const done=p.tasks.filter(t=>t.status==="COMPLETED").length;
+    return `<article class="queue-card ready-card"><div class="queue-card-top"><b>${esc(p.pid)} · ${esc(p.bus)}</b><span class="state-pill state-READY">READY</span></div><div class="queue-route">${esc(p.route)}</div><div class="queue-meta"><span>CPU remaining: <b>${p.remaining}</b></span><span>Priority: <b>${p.priority}</b></span><span>Checks: <b>${done}/${p.tasks.length}</b></span></div></article>`;
+  }).join("")||'<div class="queue-empty">No trips are ready yet. Finish all required terminal tasks and reach the release time.</div>';
+  $("waitingCount").textContent=`${waiting.length} IN QUEUE`;
+  $("waitingQueue").innerHTML=waiting.map(p=>{
+    const done=p.tasks.filter(t=>t.status==="COMPLETED").length;
+    const pending=p.tasks.filter(t=>t.status!=="COMPLETED"&&t.status!=="CANCELLED");
+    const scheduled=p.state==="NEW";
+    const detail=scheduled?`Release at simulation time ${p.releaseAt}`:pending.length?`Pending: ${pending.map(t=>t.name).join(", ")}`:"Waiting for terminal operation";
+    return `<article class="queue-card waiting-card"><div class="queue-card-top"><b>${esc(p.pid)} · ${esc(p.bus)}</b><span class="state-pill state-${p.state}">${scheduled?"SCHEDULED":"WAITING"}</span></div><div class="queue-route">${esc(p.route)}</div><div class="queue-detail">${esc(detail)}</div><div class="queue-meta"><span>Checks: <b>${done}/${p.tasks.length}</b></span><span>Release: <b>${p.releaseAt}</b></span><span>CPU: <b>${p.remaining}</b></span></div></article>`;
+  }).join("")||'<div class="queue-empty">No trips are waiting. New trips will appear here if terminal tasks are pending or their release time has not arrived.</div>';
   $("switchCount").textContent=`Context switches: ${model.contextSwitches}`;$("decision").textContent=model.lastDecision;$("decisionDetails").textContent=model.lastDecisionDetail||"A trip enters the ready queue only after its terminal checklist is complete.";
   $("avgWaiting").textContent=model.average(p=>model.waitingTime(p)).toFixed(2);$("avgTurnaround").textContent=model.average(p=>model.turnaround(p)).toFixed(2);$("avgResponse").textContent=model.average(p=>model.response(p)).toFixed(2);
   $("cpuStatus").textContent=model.currentPid?`Processing ${model.currentPid}`:model.done()?"All trips processed":"Dispatch controller available";
