@@ -183,9 +183,15 @@
       </section>
       <div class="scheduler-grid">
         <section class="panel">
-          <h3 class="has-help" tabindex="0" data-help="The READY queue contains processes that have arrived and completed their required I/O tasks. They are eligible to compete for CPU time.">Ready Queue ⓘ</h3>
-          <div class="queue" id="readyQueue"></div>
+          <div class="queue-heading"><h3 class="has-help" tabindex="0" data-help="The READY queue contains trips that have reached their release time and completed all required terminal tasks. They are eligible for CPU scheduling.">Ready Queue ⓘ</h3><span class="queue-count" id="readyCount">0 READY</span></div>
+          <div class="queue-list" id="readyQueue"></div>
+          <p class="hint">These trips are cleared and waiting for their turn on the dispatch controller.</p>
           <p class="hint has-help" id="switchCount" tabindex="0" data-help="A context switch happens when the CPU stops running one process and starts or resumes another.">Context switches: 0 ⓘ</p>
+        </section>
+        <section class="panel">
+          <div class="queue-heading"><h3 class="has-help" tabindex="0" data-help="WAITING trips are blocked while terminal I/O tasks are unfinished. NEW trips are registered but have not reached their release time yet.">Waiting Queue ⓘ</h3><span class="queue-count waiting-count" id="waitingCount">0 WAITING</span></div>
+          <div class="queue-list" id="waitingQueue"></div>
+          <p class="hint">WAITING = pending terminal work. SCHEDULED = release time has not arrived yet.</p>
         </section>
         <section class="panel">
           <h3>Performance Metrics</h3>
